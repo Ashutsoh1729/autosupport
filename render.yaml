@@ -1,0 +1,46 @@
+# Render Blueprint — deploys ONLY the LiveKit voice-agent worker on Render.
+# The Next.js app + Inngest route stay on Vercel. Pushing to main updates both.
+services:
+  - type: worker            # background process, no public URL needed
+    name: autosupport-voice
+    runtime: node
+    plan: starter           # free plan sleeps idle services — use starter to keep the worker always-on
+    region: oregon
+    buildCommand: npm install && npm install --save-dev tsx
+    startCommand: npx tsx src/voice-agent/worker.ts start
+    autoDeploy: true
+    previewsEnabled: false
+    envVars:
+      # Postgres (Neon/etc.) shared with Vercel
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      # Embeddings + chat (Vercel AI SDK)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-2.5-flash
+      # R2 (PDF/text sources fetched during Q&A)
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      # LiveKit Cloud (voice runtime)
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      # STT/TTS
+      - key: DEEPGRAM_API_KEY
+        sync: false
