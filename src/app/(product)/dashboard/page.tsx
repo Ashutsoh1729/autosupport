@@ -7,6 +7,7 @@ import { projects } from "@/lib/db/schema";
 import { eq, asc } from "drizzle-orm";
 import { getOrCreateWorkspace } from "@/lib/auth/workspace";
 import { NewProjectForm } from "@/components/new-project-form";
+import { ProjectRowActions } from "@/components/project-row-actions";
 
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -49,13 +50,17 @@ export default async function DashboardPage() {
           ) : (
             <ul className="flex flex-col gap-2">
               {projectRows.map((project) => (
-                <li key={project.id}>
+                <li
+                  key={project.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent"
+                >
                   <Link
                     href={`/dashboard/projects/${project.id}`}
-                    className="block rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent"
+                    className="min-w-0 flex-1 truncate font-medium"
                   >
-                    <p className="font-medium">{project.name}</p>
+                    {project.name}
                   </Link>
+                  <ProjectRowActions project={project} />
                 </li>
               ))}
             </ul>
