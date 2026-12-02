@@ -25,22 +25,23 @@ function buildCrumbs(
   const parts = pathname.split("/").filter(Boolean);
   const crumbs: Crumb[] = [{ label: "Dashboard", href: "/dashboard" }];
 
-  // /dashboard/projects/[projectId]
-  if (parts[1] === "projects" && parts[2]) {
-    const projectId = parts[2];
-    const projectLabel = projectNames[projectId] ?? projectId.slice(0, 8);
-    const kbId = parts[3] === "knowledge-bases" ? parts[4] : undefined;
+  // /projects, /projects/[projectId], /projects/[projectId]/knowledge-bases/[kbId]
+  if (parts[0] === "projects") {
+    crumbs.push({ label: "Projects", href: parts[1] ? "/projects" : undefined });
 
-    crumbs.push({
-      label: projectLabel,
-      href: kbId ? `/dashboard/projects/${projectId}` : undefined,
-    });
+    if (parts[1]) {
+      const projectId = parts[1];
+      const projectLabel = projectNames[projectId] ?? projectId.slice(0, 8);
+      const kbId = parts[2] === "knowledge-bases" ? parts[3] : undefined;
 
-    // /dashboard/projects/[projectId]/knowledge-bases/[kbId]
-    if (kbId) {
       crumbs.push({
-        label: kbNames[kbId] ?? kbId.slice(0, 8),
+        label: projectLabel,
+        href: kbId ? `/projects/${projectId}` : undefined,
       });
+
+      if (kbId) {
+        crumbs.push({ label: kbNames[kbId] ?? kbId.slice(0, 8) });
+      }
     }
   }
 

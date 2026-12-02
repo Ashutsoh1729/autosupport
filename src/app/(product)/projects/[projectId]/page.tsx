@@ -83,7 +83,7 @@ export default async function ProjectDetailPage({
                   className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900"
                 >
                   <Link
-                    href={`/dashboard/projects/${project.id}/knowledge-bases/${kb.id}`}
+                    href={`/projects/${project.id}/knowledge-bases/${kb.id}`}
                     className="min-w-0 flex-1 truncate font-medium text-zinc-900 hover:underline dark:text-zinc-50"
                   >
                     {kb.name}
