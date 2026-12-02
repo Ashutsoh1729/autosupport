@@ -25,7 +25,7 @@ export default async function KnowledgeBaseDetailPage({
     .limit(1);
 
   if (!kb) {
-    redirect(`/dashboard/projects/${projectId}`);
+    redirect(`/projects/${projectId}`);
   }
 
   const sourceRows = await db

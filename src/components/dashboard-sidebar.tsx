@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon, LayoutDashboardIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -12,7 +13,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
 } from "@/components/ui/sidebar";
+import { SignOutButton } from "@/components/sign-out-button";
 
 export type SidebarProject = {
   id: string;
@@ -38,7 +41,30 @@ export function DashboardSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Projects</SidebarGroupLabel>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/dashboard">
+                    <LayoutDashboardIcon />
+                    <span>Overview</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/projects">
+                    <FolderIcon />
+                    <span>All projects</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Your projects</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {projects.length === 0 ? (
@@ -51,7 +77,7 @@ export function DashboardSidebar({
                 projects.map((project) => (
                   <SidebarMenuItem key={project.id}>
                     <SidebarMenuButton asChild>
-                      <Link href={`/dashboard/projects/${project.id}`}>
+                      <Link href={`/projects/${project.id}`}>
                         <FolderIcon />
                         <span>{project.name}</span>
                       </Link>
@@ -63,6 +89,10 @@ export function DashboardSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarSeparator />
+      <SidebarFooter>
+        <SignOutButton />
+      </SidebarFooter>
     </Sidebar>
   );
 }
