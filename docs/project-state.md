@@ -5,8 +5,8 @@
 ## Current Status
 - Plan level: easy
 - Milestone: M4 Voice Runtime (complete — all three plans shipped and live-verified end-to-end)
-- Completed plans: M1 all, M2 all, M3 `01-agent-schema`, `02-agent-crud`, `03-agent-editor-ui`, `04-agent-channels`, `05-agent-text-runtime`, `06-agent-chat-widget` (all archived); M4 `01-voice-infra`, `02-voice-agent-worker`, `03-voice-test-console` (all complete, live-verified)
-- Next plan: M5 Analytics (call persistence, transcripts, recordings, dashboard) — pending
+- Completed plans: M1 all, M2 all, M3 all, M4 `01-voice-infra`, `02-voice-agent-worker`, `03-voice-test-console` (all complete, live-verified); M5 `5.0-call-analytics` (archived)
+- Next plan: none pending; observability, profile/settings, recordings and top intents are parked in `docs/state/ideas.md`
 
 ## Key Files
 - `src/app/page.tsx` — landing page (server component)
@@ -15,7 +15,10 @@
 - `src/app/login/page.tsx` + `src/app/login/login-form.tsx` — sign-in page + client form (in `(auth)` route group)
 - `src/app/signup/page.tsx` + `src/app/signup/signup-form.tsx` — sign-up page + client form (in `(auth)` route group)
 - `src/app/(product)/dashboard/layout.tsx` — shared dashboard shell for all `/dashboard/**` routes: `SidebarProvider` + `DashboardSidebar` + header with `SidebarTrigger` + `DashboardBreadcrumbs` (in `(product)` route group)
-- `src/app/(product)/dashboard/page.tsx` — dashboard home (content only): project list + "New Project" dialog
+- `src/app/(product)/dashboard/page.tsx` — analytics overview: workspace-scoped total calls, avg duration, recent calls (links to `/calls/[id]`)
+- `src/app/(product)/calls/page.tsx` + `src/app/(product)/calls/[id]/page.tsx` — call history list and transcript detail (server components, workspace-scoped)
+- `src/lib/analytics/types.ts` — `CallStatus`, `CallTurn`, `CallListItem`, `CallDetail`, `DashboardStats` wire contract
+- `src/lib/analytics/serialize.ts` — DB row → wire contract mapping + duration/timestamp formatting
 - `src/app/(product)/dashboard/test/page.tsx` + `test_comp.tsx` — voice test console page (`/dashboard/test`)
 - `src/app/api/auth/[...all]/route.ts` — Better Auth route handler
 - `src/app/api/workspaces/[workspaceId]/projects/route.ts` — GET/POST projects (membership-guarded)
@@ -31,8 +34,8 @@
 - `src/app/api/public/agents/[agentId]/chat/route.ts` — POST public streaming chat: multi-KB RAG + grounded streamed answer
 - `src/lib/infra/livekit.ts` — LiveKit session helper (`createVoiceSession` → `{ url, room, token }`, `roomUrl`/`livekitApiKey`/`livekitApiSecret` with fail-fast env errors)
 - `src/app/api/agents/[id]/test-token/route.ts` — POST issue voice session token (tenancy-guarded; 400 unless published voice agent)
-- `src/voice-agent/worker.ts` — LiveKit voice agent worker (`defineAgent` + `cli.runApp(new ServerOptions(...))`); joins `agent-<agentId>-<epoch>` rooms via dispatch, runs `AgentSession` (Deepgram STT `nova-3`/`nova-3-multilingual`, TTS `aura-2`) with an `Agent.create` `onUserTurnCompleted` hook; greeting, end-call keyword, interruption sensitivity, `deleteRoomOnClose`
-- `src/lib/ai/voice/answer.ts` — `answerTurn(query, agent, history)` RAG→LLM streaming answer (reuses `retrieveChunks` + `buildAgentSystemPrompt`); `resolveEscalationMessage` fallback when no chunks
+- `src/voice-agent/worker.ts` — LiveKit voice agent worker (`defineAgent` + `cli.runApp(new ServerOptions(...))`); joins `agent-<agentId>-<epoch>` rooms via dispatch, runs `AgentSession` (Deepgram STT `nova-3`/`nova-3-multilingual`, TTS `aura-2`) with an `Agent.create` `onUserTurnCompleted` hook; greeting, end-call keyword, interruption sensitivity, `deleteRoomOnClose`; opens a `calls` row at start and finalizes status/duration/transcript/summary on close (or `failed` on start error)
+- `src/lib/ai/voice/answer.ts` — `answerTurn(query, agent, history, onText?)` RAG→LLM streaming answer with optional full-text callback for transcripts; `resolveEscalationMessage` fallback when no chunks
 - `src/lib/ai/agents/runtime.ts` — public text-agent runtime helpers (`loadPublishedTextAgent`, `loadPublishedVoiceAgent`, `buildAgentSystemPrompt`, `lastUserMessage`, `parseChatMessages`)
 - `mprocs.yaml` — dev processes: `next`, `inngest`, `voice-agent` (`npx tsx src/voice-agent/worker.ts start`)
 - `src/lib/http/public-cors.ts` — CORS headers + `withCors`/`optionsResponse` for the public API
@@ -43,7 +46,7 @@
 - `src/components/dashboard-breadcrumbs.tsx` — client breadcrumb (`usePathname`); shows `Dashboard › {project} › {kb}` with real names
 - `src/app/(product)/dashboard/projects/[projectId]/page.tsx` — project detail / KB manager page
 - `src/app/(product)/dashboard/projects/[projectId]/knowledge-bases/[kbId]/page.tsx` — KB detail / sources page
-- `src/lib/auth/tenancy.ts` — `requireProjectAccess` / `requireKnowledgeBaseAccess` / `requireAgentAccess` / `filterProjectKbIds` multi-tenant guards
+- `src/lib/auth/tenancy.ts` — `requireWorkspaceAccess` / `requireProjectAccess` / `requireKnowledgeBaseAccess` / `requireAgentAccess` / `filterProjectKbIds` multi-tenant guards
 - `src/lib/ai/retrieval.ts` — `retrieveChunks` (embed + pgvector top-K), `isValidUuid`, `clampTopK`
 - `src/lib/ai/models.ts` — Gemini embedding model (`gemini-embedding-001`, 768 dims via `providerOptions.google.outputDimensionality`) + `embedTexts`/`embedText`; provider-agnostic `chatModel` (Gemini default / OpenRouter)
 - `src/lib/infra/inngest.ts` — Inngest client + `chunkSource` job (extract → chunk → embed → store) + `chunkText`/`extractSourceText` + `sendKnowledgeSourceCreated`
@@ -52,10 +55,11 @@
 - `src/lib/auth/server.ts` — Better Auth server config (Drizzle adapter + email/password)
 - `src/lib/auth/client.ts` — Better Auth React client
 - `src/lib/auth/workspace.ts` — `getOrCreateWorkspace` + `WorkspaceInfo` (shared by dashboard layout and home)
-- `src/lib/db/schema.ts` — app tables: `workspaces`, `memberships`, `projects`, `knowledge_bases`, `agents` (multiple per project; config columns + `kb_ids` array), `knowledge_sources`, `chunks` (pgvector HNSW index) + types
+- `src/lib/db/schema.ts` — app tables: `workspaces`, `memberships`, `projects`, `knowledge_bases`, `agents` (multiple per project; config columns + `kb_ids` array), `knowledge_sources`, `chunks` (pgvector HNSW index), `calls` (status, timestamps, duration, JSON transcript, summary; composite workspace/started index) + types
 - `src/lib/db/auth-schema.ts` — Better Auth tables: `user`, `session`, `account`, `verification` (CLI-generated)
 - `drizzle.config.ts` — drizzle-kit config (Neon Postgres; schema list includes auth-schema)
-- `drizzle/` — generated migrations (0000 initial, 0001 auth, 0002 projects, 0003 knowledge_bases, 0004 sources + chunks, 0005 agents)
+- `drizzle/` — generated migrations (0000 initial, 0001 auth, 0002 projects, 0003 knowledge_bases, 0004 sources + chunks, 0005 agents, 0006 agent channels, 0007 calls analytics)
+- `docs/plan/m5-analytics/` — M5 plan (`5.0-call-analytics` archived)
 - `docs/plan/m4-voice-runtime/` — M4 plans (01–03 complete, live-verified; milestone complete)
 - `src/lib/ai/agents/validation.ts` — `parseAgentBody` shared agent field validator (create + update)
 - `components.json` — shadcn/ui config (radix-nova style, neutral base, `@/` aliases)
@@ -77,7 +81,9 @@
 - `LoginForm` (`src/app/login/login-form.tsx`) — calls `authClient.signIn.email`, redirects to `/dashboard`
 - `SignupForm` (`src/app/signup/signup-form.tsx`) — calls `authClient.signUp.email`, redirects to `/dashboard`
 - `DashboardLayout` (`src/app/(product)/dashboard/layout.tsx`) — `auth.api.getSession` guard + `getOrCreateWorkspace`, fetches projects + KB names for breadcrumbs, renders `SidebarProvider` shell with `DashboardSidebar` and a header (SidebarTrigger + `DashboardBreadcrumbs`)
-- `DashboardPage` (`src/app/(product)/dashboard/page.tsx`) — content only: project list + New Project dialog (shell lives in the layout)
+- `DashboardPage` (`src/app/(product)/dashboard/page.tsx`) — workspace-scoped call aggregates + recent calls (shell lives in the layout)
+- `CallsPage` / `CallDetailPage` (`src/app/(product)/calls/…`) — call history and per-call transcript pages, scoped by `workspaceId`
+- `toCallListItem` / `toCallDetail` / `formatDuration` / `formatTimestamp` (`src/lib/analytics/serialize.ts`) — row → wire contract and display helpers
 - `DashboardBreadcrumbs` (`src/components/dashboard-breadcrumbs.tsx`) — trail from `usePathname()` with projected project/KB names supplied by the layout
 - `DashboardSidebar` (`src/components/dashboard-sidebar.tsx`) — client sidebar: AutoSupport + workspace header, "Projects" nav (links to project detail), `SignOutButton` footer
 - `NewProjectForm` (`src/components/new-project-form.tsx`) — shadcn `Dialog` modal; POSTs name to the projects API, closes + `router.refresh()` on success, error shown inside dialog
@@ -89,6 +95,7 @@
 - `getOrCreateWorkspace` + `WorkspaceInfo` (`src/lib/auth/workspace.ts`) — resolves or creates the caller's default workspace
 - `SignOutButton` (`src/components/sign-out-button.tsx`) — client sign-out control in sidebar footer
 - `GET/POST projects` handlers (`src/app/api/workspaces/[workspaceId]/projects/route.ts`) — list/create projects with session + membership guard
+- `requireWorkspaceAccess` (`src/lib/auth/tenancy.ts`) — resolve the caller's workspace for workspace-level APIs (401 when unauthenticated)
 - `requireProjectAccess` / `requireKnowledgeBaseAccess` / `requireAgentAccess` / `filterProjectKbIds` (`src/lib/auth/tenancy.ts`) — resolve project/KB/agent → workspace → membership, 401/403/404; filter KB ids to a project
 - `parseAgentBody` (`src/lib/ai/agents/validation.ts`) — validates/coerces partial agent fields for create/update
 - Agent API handlers (`src/app/api/projects/[projectId]/agents/route.ts`, `src/app/api/agents/[id]/route.ts`, `src/app/api/agents/[id]/publish/route.ts`) — list/create, update/delete, publish/unpublish (tenancy-guarded; publish requires non-empty prompt + attached KBs)
@@ -157,6 +164,8 @@
 - `PUT/DELETE /api/agents/:id` — update agent fields / delete agent (tenancy-guarded; `status` not settable via PUT)
 - `POST /api/agents/:id/publish` — `{ published: boolean }` sets draft/published; 400 if publishing a shell agent (tenancy-guarded)
 - `POST /api/agents/:id/test-token` — issue a LiveKit voice session `{ url, room, token }` for a published voice agent (tenancy-guarded; 400 for draft/non-voice agents)
+- `GET /api/calls` — recent `CallListItem[]` for the caller's workspace
+- `GET /api/calls/:id` — full call + transcript (`CallDetail`), workspace-scoped, 404 otherwise
 - `GET/POST/PUT /api/inngest` — Inngest serve handler (dev + prod)
 
 ## Deployments

@@ -45,6 +45,14 @@ function buildCrumbs(
     }
   }
 
+  // /calls, /calls/[id]
+  if (parts[0] === "calls") {
+    crumbs.push({ label: "Calls", href: parts[1] ? "/calls" : undefined });
+    if (parts[1]) {
+      crumbs.push({ label: parts[1].slice(0, 8) });
+    }
+  }
+
   return crumbs;
 }
 

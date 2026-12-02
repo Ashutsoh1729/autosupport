@@ -18,7 +18,10 @@ import {
   loadPublishedVoiceAgent,
   type ChatMessage,
 } from "@/lib/ai/agents/runtime";
-import type { Agent as AgentRow } from "@/lib/db/schema";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { calls, projects, type Agent as AgentRow } from "@/lib/db/schema";
+import type { CallStatus, CallTurn } from "@/lib/analytics/types";
 import { isValidUuid } from "@/lib/ai/retrieval";
 import { answerTurn } from "@/lib/ai/voice/answer";
 
@@ -144,7 +147,61 @@ export default defineAgent({
       return;
     }
 
+    // Analytics capture: resolve the owning workspace and open a call row
+    // before the realtime loop starts. Everything below mutates this row.
+    const [project] = await db
+      .select({ workspaceId: projects.workspaceId })
+      .from(projects)
+      .where(eq(projects.id, agentRow.projectId))
+      .limit(1);
+    if (!project) {
+      ctx.shutdown(`Agent ${agentId} has no project; refusing to run voice agent`);
+      return;
+    }
+
+    const workspaceId = project.workspaceId;
+    const startedAt = new Date();
+    const [call] = await db
+      .insert(calls)
+      .values({ workspaceId, agentId: agentRow.id, startedAt })
+      .returning({ id: calls.id });
+    const callId = call.id;
+    const turns: CallTurn[] = [];
+
+    async function finalizeCall(status: Extract<CallStatus, "completed" | "failed">) {
+      const endedAt = new Date();
+      const values = {
+        status,
+        endedAt,
+        durationMs: endedAt.getTime() - startedAt.getTime(),
+      };
+
+      if (status === "completed") {
+        const userTurns = turns.filter((turn) => turn.role === "user");
+        const firstQuery = userTurns[0]?.content ?? "";
+        const trimmed =
+          firstQuery.length > 120 ? `${firstQuery.slice(0, 120)}…` : firstQuery;
+        await db
+          .update(calls)
+          .set({
+            ...values,
+            transcriptJson: turns,
+            summary: userTurns.length
+              ? `${trimmed} (${userTurns.length} turn${userTurns.length === 1 ? "" : "s"})`
+              : "No user turns",
+          })
+          .where(and(eq(calls.id, callId), eq(calls.workspaceId, workspaceId)));
+        return;
+      }
+
+      await db
+        .update(calls)
+        .set(values)
+        .where(and(eq(calls.id, callId), eq(calls.workspaceId, workspaceId)));
+    }
+
     if (!process.env.DEEPGRAM_API_KEY) {
+      await finalizeCall("failed");
       ctx.shutdown(
         "Missing environment variable DEEPGRAM_API_KEY. Add it to your .env " +
           "file (see .env.example) to use the voice runtime.",
@@ -187,7 +244,10 @@ export default defineAgent({
           ...historyFromChatCtx(chatCtx),
           { role: "user" as const, content: query },
         ];
-        const reply = await answerTurn(query, agentRow, history);
+        turns.push({ role: "user", content: query });
+        const reply = await answerTurn(query, agentRow, history, (text) => {
+          turns.push({ role: "assistant", content: text });
+        });
         ctx.session.say(reply);
       },
     });
@@ -219,6 +279,7 @@ export default defineAgent({
       });
     } catch (error) {
       console.error("voice agent failed to start", error);
+      await finalizeCall("failed");
       ctx.shutdown("voice agent failed to start");
       return;
     }
@@ -246,6 +307,7 @@ export default defineAgent({
     // keyword, or worker shutdown). RoomIO deletes the room on close with
     // deleteRoomOnClose set above.
     await closed;
+    await finalizeCall("completed");
   },
 });
 
