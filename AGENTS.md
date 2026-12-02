@@ -7,3 +7,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## UI conventions
+
+- Use a shadcn `Dialog` (`src/components/ui/dialog.tsx`) for simple input operations — roughly 1–4 short fields (create, rename, etc.). Put the input(s) inside the dialog with Cancel/Save actions; avoid bare inline inputs for these.
+- For row actions, use a shadcn `DropdownMenu` (3-dot `MoreVerticalIcon`) trigger; keep any input in a dialog opened from that menu, not inline in the row.
