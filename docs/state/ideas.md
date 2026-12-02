@@ -23,3 +23,7 @@ Add keyword search and a reranker to the ingestion + retrieval pipeline as a fut
 ## Observability (engineering)
 
 Not in M5 or any planned milestone. Platform health for us: logs, errors, latency, uptime, alerts. Spec only notes "monitor minutes/tokens" (free-tier limits).
+
+## Profile & settings
+
+Not in M5 or any planned milestone. Profile (name/email/password) + settings (workspace name, later members/preferences). Revisit after analytics lands.
