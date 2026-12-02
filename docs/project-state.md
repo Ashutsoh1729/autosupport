@@ -3,6 +3,7 @@
 > Maintained by the plan-executor skill after each completed plan.
 
 ## Current Status
+- Plan level: easy
 - Milestone: M4 Voice Runtime (complete — all three plans shipped and live-verified end-to-end)
 - Completed plans: M1 all, M2 all, M3 `01-agent-schema`, `02-agent-crud`, `03-agent-editor-ui`, `04-agent-channels`, `05-agent-text-runtime`, `06-agent-chat-widget` (all archived); M4 `01-voice-infra`, `02-voice-agent-worker`, `03-voice-test-console` (all complete, live-verified)
 - Next plan: M5 Analytics (call persistence, transcripts, recordings, dashboard) — pending
