@@ -48,6 +48,9 @@ docs/notes/
 docs/notes/bugs.md
 docs/notes/testing.md
 
+# local-only append-only scratchpad — never commit
+docs/state/whiteboard.md
+
 # local-only sample sources (ingestion/retrieval testing)
 /test/
 
