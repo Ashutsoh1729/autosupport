@@ -77,19 +77,32 @@ export default async function CallDetailPage({
               No transcript was recorded for this call.
             </p>
           ) : (
-            <ol className="flex flex-col gap-2">
-              {call.transcript.map((turn, index) => (
-                <li
-                  key={index}
-                  className="rounded-lg border border-border bg-card px-4 py-3"
-                >
-                  <p className="text-xs font-medium uppercase text-muted-foreground">
-                    {turn.role}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm">{turn.content}</p>
-                </li>
-              ))}
-            </ol>
+            <div className="flex max-h-[32rem] flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-background p-4 sm:p-6">
+              {call.transcript.map((turn, index) => {
+                const isCaller = turn.role === "user";
+                return (
+                  <div
+                    key={index}
+                    className={`flex flex-col ${
+                      isCaller ? "items-end" : "items-start"
+                    }`}
+                  >
+                    <span className="mb-1 px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {isCaller ? "Caller" : "Agent"}
+                    </span>
+                    <div
+                      className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                        isCaller
+                          ? "rounded-br-md bg-primary text-primary-foreground"
+                          : "rounded-bl-md bg-muted text-foreground"
+                      }`}
+                    >
+                      {turn.content}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
