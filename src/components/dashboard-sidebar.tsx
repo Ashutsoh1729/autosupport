@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FolderIcon, LayoutDashboardIcon } from "lucide-react";
+import { FolderIcon, LayoutDashboardIcon, PhoneIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -57,6 +57,14 @@ export function DashboardSidebar({
                   <Link href="/projects">
                     <FolderIcon />
                     <span>All projects</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/calls">
+                    <PhoneIcon />
+                    <span>Calls</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

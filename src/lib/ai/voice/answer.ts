@@ -52,6 +52,7 @@ export function answerTurn(
   query: string,
   agent: Agent,
   history: ChatMessage[],
+  onText?: (text: string) => void,
 ): Promise<ReadableStream<string>> {
   return (async () => {
     const topK = Math.min(10, Math.max(1, agent.topK || 4));
@@ -59,7 +60,9 @@ export function answerTurn(
     const chunks = await retrieveChunks(agent.kbIds, query, topK, threshold);
 
     if (chunks.length === 0) {
-      return streamTextResponse(resolveEscalationMessage(agent));
+      const fallback = resolveEscalationMessage(agent);
+      onText?.(fallback);
+      return streamTextResponse(fallback);
     }
 
     const context = chunks
@@ -82,6 +85,9 @@ export function answerTurn(
       model: chatModel,
       system,
       prompt,
+      onEnd: ({ text }) => {
+        onText?.(text);
+      },
     });
     return result.textStream as unknown as ReadableStream<string>;
   })();

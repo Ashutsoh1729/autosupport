@@ -49,20 +49,6 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
-        "voice_id": {
-          "name": "voice_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'aura-asteria-en'"
-        },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'en'"
-        },
         "kb_ids": {
           "name": "kb_ids",
           "type": "uuid[]",
@@ -84,20 +70,6 @@
           "notNull": true,
           "default": 0.3
         },
-        "interruption_sensitivity": {
-          "name": "interruption_sensitivity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'medium'"
-        },
-        "end_call_keyword": {
-          "name": "end_call_keyword",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'end call'"
-        },
         "escalation_message": {
           "name": "escalation_message",
           "type": "text",
@@ -118,6 +90,26 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'voice'"
+        },
+        "config": {
+          "name": "config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "voice_config": {
+          "name": "voice_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

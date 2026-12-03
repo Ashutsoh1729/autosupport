@@ -1,6 +1,7 @@
 import { pgTable, uuid, text, timestamp, integer, real, uniqueIndex, vector, index, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "@/lib/db/auth-schema";
+import type { CallStatus, CallTurn } from "@/lib/analytics/types";
 
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -102,6 +103,34 @@ export const chunks = pgTable(
   () => [
     index("chunks_embedding_hnsw").using("hnsw", sql`embedding vector_cosine_ops`),
   ],
+);
+
+export const calls = pgTable(
+  "calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    agentId: uuid("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    status: text("status", {
+      enum: ["in_progress", "completed", "failed"],
+    })
+      .notNull()
+      .default("in_progress")
+      .$type<CallStatus>(),
+    startedAt: timestamp("started_at").defaultNow().notNull(),
+    endedAt: timestamp("ended_at"),
+    durationMs: integer("duration_ms"),
+    transcriptJson: jsonb("transcript_json")
+      .$type<CallTurn[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    summary: text("summary"),
+  },
+  (table) => [index("calls_workspace_started_at_idx").on(table.workspaceId, table.startedAt)],
 );
 
 export type Workspace = typeof workspaces.$inferSelect;
