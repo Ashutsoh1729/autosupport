@@ -1,59 +1,88 @@
 # AutoSupport
 
-A self-serve voice AI customer-support platform (demo/MVP): multi-tenant workspaces, RAG knowledge bases, a multi-agent builder, a live voice runtime, an embeddable chat widget, and call history + analytics.
+A voice AI customer-support platform you can run end-to-end on your own machine: sign up, feed it knowledge, publish a text or voice agent, talk to the voice agent in the browser, then read the call transcript and analytics.
 
-**Stack:** Next.js 16 (App Router), Better Auth + Drizzle/Postgres (pgvector), Inngest + Gemini embeddings, LiveKit Agents + Deepgram, Vercel AI SDK.
+Built with Next.js 16 (App Router), Better Auth + Drizzle/Postgres with pgvector, Inngest + Gemini embeddings, LiveKit Agents + Deepgram for voice, and the Vercel AI SDK. The demo works on free tiers (Neon, LiveKit Build, Gemini, Deepgram).
 
-## Quick start (local)
+## Where things live
 
-**Prereqs:** Node 22+, npm, a Postgres database with `pgvector` (Neon's free tier works), and free API keys for Gemini, LiveKit Cloud, and Deepgram. Cloudflare R2 is only needed for PDF/TXT/MD file sources.
+| Path | What it does |
+| --- | --- |
+| `src/app/(product)/` | Dashboard, projects, call history and call detail pages (`/dashboard`, `/projects`, `/calls`) |
+| `src/app/api/` | Auth, projects, knowledge bases/sources, agents, calls, RAG query and public chat endpoints |
+| `src/lib/` | Auth/tenancy, DB schema, AI retrieval/models, R2 storage, Inngest job, analytics serialization |
+| `src/voice-agent/worker.ts` | The LiveKit voice worker that joins a call room and runs STT → RAG → LLM → TTS |
+| `drizzle/` | Generated migrations (apply with `drizzle-kit`, never by hand) |
+| `docs/spec.md`, `docs/project-state.md`, `docs/plan/`, `docs/state/` | Scope, current state, feature plans and ongoing notes |
+| `mprocs.yaml` | Runs the web app, Inngest dev server and voice worker together |
+
+## Run it locally
+
+**Prerequisites:** Node 20.11+ (22 recommended), npm, a Postgres database with pgvector (Neon free tier is easiest — migration `0004` runs `CREATE EXTENSION IF NOT EXISTS vector`, so the DB user must be allowed to create extensions), plus free API keys for Gemini, LiveKit Cloud and Deepgram. Cloudflare R2 is optional and only needed for file uploads.
 
 ```bash
 npm install
 cp .env.example .env          # fill in the values below
-npx drizzle-kit migrate       # creates all tables, including `calls`
-npx mprocs                    # starts Next.js + Inngest dev + the voice worker
+npx drizzle-kit migrate       # creates every table, including `calls`
+npx mprocs                    # web :3000 + Inngest :8288 + voice worker (downloads mprocs on first run)
 ```
 
-`mprocs.yaml` runs three processes. Without mprocs, use three terminals:
+Without mprocs, run these in three separate terminals:
 
 ```bash
-npm run dev                                  # app → http://localhost:3000
-npx inngest-cli dev                          # ingestion UI → http://localhost:8288
-npx tsx src/voice-agent/worker.ts start      # LiveKit voice worker (keep running)
+npm run dev
+npx inngest-cli dev
+npx tsx src/voice-agent/worker.ts start
 ```
 
-Minimum env to fill in `.env`:
+Values to set in `.env`:
 
-- `DATABASE_URL` — Postgres connection string with pgvector available.
-- `BETTER_AUTH_URL=http://localhost:3000` and `BETTER_AUTH_SECRET` — e.g. `openssl rand -base64 32`.
-- `GEMINI_API_KEY` / `GOOGLE_API_KEY` — embeddings + grounded answers.
-- `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` — same LiveKit Cloud project for the app and worker.
-- `DEEPGRAM_API_KEY` — STT/TTS for the worker.
-- `R2_*` — only for file uploads; text/URL sources work without it.
-- Inngest keys are **not** needed locally; the dev CLI handles ingestion.
+| Variable | Where it comes from | Needed for |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon (or local Postgres) | All data; must support pgvector |
+| `BETTER_AUTH_URL=http://localhost:3000`, `BETTER_AUTH_SECRET` | Secret: `openssl rand -base64 32` | Sign-in/session |
+| `GEMINI_API_KEY` and `GOOGLE_API_KEY` | Google AI Studio | Embeddings + grounded answers |
+| `GEMINI_EMBEDDING_MODEL`, `GEMINI_CHAT_MODEL` | Defaults are fine | `gemini-embedding-001`, `gemini-2.5-flash` |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | One LiveKit Cloud project | Voice rooms; app and worker must use the same project |
+| `DEEPGRAM_API_KEY` | Deepgram | Speech-to-text / text-to-speech |
+| `R2_*` | Cloudflare R2 | Only PDF/TXT/MD file sources; skip for text/URL sources |
+| `INNGEST_*` | — | Not needed locally; the dev CLI handles ingestion |
 
-Open http://localhost:3000 and sign up — this creates your workspace and a default project.
+Open http://localhost:3000 and sign up. The signup hook creates a workspace and a default project automatically.
 
-## Try the features
+## Walk through the features
 
-1. **Knowledge base:** open your project → create a KB → add raw text or a URL (or upload a file when R2 is configured). Watch indexing at http://localhost:8288; the source becomes `ready` after chunk + embed.
-2. **Agent builder:** create an agent in the project, set the system prompt/guardrails, choose voice + language, attach the KB, then **Publish**.
-3. **Text agent:** use **Test chat** on the published agent row, or copy the embed snippet into any HTML page (`public/chat-widget.js`).
-4. **Voice agent:** use **Test call** on a published voice agent. Allow mic/speaker, talk, then say "end call". The worker must be running for LiveKit to dispatch the call; live transcript shows in the dialog.
-5. **Analytics:** `/calls` lists calls; `/calls/[id]` shows the transcript as a chat thread; `/dashboard` shows workspace-scoped totals and recent calls.
-6. **RAG API:** `POST /api/knowledge-bases/[kbId]/query` with `{"question":"..."}` returns a grounded answer plus the chunks used.
+1. **Knowledge base** — open a project from the sidebar, create a knowledge base, add raw text or a URL (a file works once R2 is configured). Indexing runs in Inngest; watch it at http://localhost:8288 and wait for the source to become `ready`.
+2. **Agent** — in the same project, create an agent: set its name, system prompt/guardrails, voice + language, and attach the knowledge base, then publish it. Publishing requires a non-empty prompt and at least one attached KB.
+3. **Text agent** — use **Test chat** on the published agent row, or copy the **Embed** snippet into a static HTML page.
+4. **Voice agent** — on a published voice agent, click **Test call**, allow mic/speaker, speak, then say "end call" to finish. The worker must be running for LiveKit to dispatch the call; the live transcript appears in the dialog.
+5. **Analytics** — `/calls` lists calls; `/calls/[id]` shows the transcript as a chat thread; `/dashboard` shows workspace-scoped totals and recent calls.
+6. **RAG API** — `POST /api/knowledge-bases/[kbId]/query` with `{"question":"..."}` returns a grounded answer and the chunks used.
 
-## For AI coding agents
+If something fails:
 
-- **Read `AGENTS.md` first** — this repo uses a Next.js version with breaking changes, has drizzle-only migration rules, and shadcn UI conventions.
-- **Migrations:** generate with `npx drizzle-kit generate` from `src/lib/db/schema.ts` and apply with `npx drizzle-kit migrate`. Never hand-write SQL or edit `drizzle/meta/*`.
-- **Docs workflow:** active work → `docs/state/todo.md`; parked ideas → `ideas.md`; reported bugs → `issues.md`; shipped → `done.md`; `whiteboard.md` is local-only. Plans live in `docs/plan/`, current state in `docs/project-state.md`, scope in `docs/spec.md`.
-- **Structure:** `/dashboard`, `/projects`, `/calls` are top-level routes sharing the `(product)` layout; APIs are under `src/app/api/`; the voice worker is `src/voice-agent/worker.ts`.
-- **Verify changes:** `npx tsc --noEmit && npm run lint && npm run build`.
+- **Source stuck processing** → is `npx inngest-cli dev` running? Check http://localhost:8288.
+- **"agent not available" on a call** → the worker isn't connected; check its terminal output and LiveKit Cloud → Agents (worker should show online). Confirm `LIVEKIT_*` matches the app.
+- **"relation ... does not exist"** → run `npx drizzle-kit migrate`; never hand-write SQL or edit `drizzle/meta/*`.
+- **Code changes** → verify with `npx tsc --noEmit && npm run lint && npm run build`.
 
-## Deployment
+## Hand this to your AI agent
 
-- **Web app:** Vercel (Hobby works). Set the same env vars as `.env.example`, sync Inngest at `/api/inngest`, and run `npx drizzle-kit migrate` once against the deployed `DATABASE_URL`.
-- **Voice worker:** a long-running process registered with LiveKit Cloud (same `LIVEKIT_*` keys as the app). `render.yaml` defines a Render background worker; note that Render requires **paid compute** for workers (Hobby workspace + $7/mo compute), so a free alternative is a local machine or an always-free VM.
-- `docs/spec.md` lists milestones and scope; archived plans are under `docs/plan/*/archive/`.
+Paste this into your coding agent and let it do the setup:
+
+```text
+Read AGENTS.md, README.md, docs/spec.md and docs/project-state.md first.
+Set up this repo locally: install dependencies, configure .env from .env.example,
+run `npx drizzle-kit migrate`, then start the three processes in mprocs.yaml.
+When it's up, guide me through testing: KB ingestion, agent publish, Test chat,
+Test call, then /calls and /dashboard. Diagnose any failure from the logs and
+README troubleshooting list. Never hand-write migrations or edit drizzle/meta/*.
+Verify with `npx tsc --noEmit && npm run lint && npm run build`.
+```
+
+Important context for the agent: `AGENTS.md` documents Next.js 16 breaking changes, drizzle-only migrations and shadcn UI conventions. Docs workflow: active work in `docs/state/todo.md`, parked ideas in `ideas.md`, bugs in `issues.md`, shipped work in `done.md`; `whiteboard.md` is local-only. Plans are in `docs/plan/`.
+
+## Deploy (optional)
+
+- **Web:** Vercel (Hobby works). Set the same env vars, sync Inngest at `/api/inngest`, and run `npx drizzle-kit migrate` against the deployed `DATABASE_URL`.
+- **Voice worker:** a long-running process registered with LiveKit Cloud using the same `LIVEKIT_*` keys. `render.yaml` defines a Render background worker; Render requires paid compute for workers (Hobby workspace + `0.5c-512mb` compute, ~$7/mo — the blueprint's `plan: starter` is a legacy ID). A local machine or an always-free VM is a zero-cost alternative, but it must stay online or calls will not be dispatched.
