@@ -82,7 +82,3 @@ Verify with `npx tsc --noEmit && npm run lint && npm run build`.
 
 Important context for the agent: `AGENTS.md` documents Next.js 16 breaking changes, drizzle-only migrations and shadcn UI conventions. Docs workflow: active work in `docs/state/todo.md`, parked ideas in `ideas.md`, bugs in `issues.md`, shipped work in `done.md`; `whiteboard.md` is local-only. Plans are in `docs/plan/`.
 
-## Deploy (optional)
-
-- **Web:** Vercel (Hobby works). Set the same env vars, sync Inngest at `/api/inngest`, and run `npx drizzle-kit migrate` against the deployed `DATABASE_URL`.
-- **Voice worker:** a long-running process registered with LiveKit Cloud using the same `LIVEKIT_*` keys. `render.yaml` defines a Render background worker; Render requires paid compute for workers (Hobby workspace + `0.5c-512mb` compute, ~$7/mo — the blueprint's `plan: starter` is a legacy ID). A local machine or an always-free VM is a zero-cost alternative, but it must stay online or calls will not be dispatched.
