@@ -1,0 +1,1 @@
+ALTER TABLE "calls" ADD COLUMN "metrics_json" jsonb DEFAULT '{"turns":[],"call":null}'::jsonb NOT NULL;

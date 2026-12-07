@@ -7,6 +7,12 @@ import {
   type ChatMessage,
 } from "@/lib/ai/agents/runtime";
 import type { Agent } from "@/lib/db/schema";
+import type { CallTurnMetrics } from "@/lib/analytics/types";
+
+/** Timings that the answer pipeline can measure itself. */
+export type AnswerTurnTimings = Partial<
+  Pick<CallTurnMetrics, "retrievalMs" | "llmTtftMs" | "llmTotalMs">
+>;
 
 const DEFAULT_ESCALATION =
   "Sorry, I couldn't find an answer to that in my knowledge base. " +
@@ -53,11 +59,14 @@ export function answerTurn(
   agent: Agent,
   history: ChatMessage[],
   onText?: (text: string) => void,
+  timings?: AnswerTurnTimings,
 ): Promise<ReadableStream<string>> {
   return (async () => {
     const topK = Math.min(10, Math.max(1, agent.topK || 4));
     const threshold = agent.similarityThreshold ?? 0;
+    const retrievalStartedAt = performance.now();
     const chunks = await retrieveChunks(agent.kbIds, query, topK, threshold);
+    if (timings) timings.retrievalMs = performance.now() - retrievalStartedAt;
 
     if (chunks.length === 0) {
       const fallback = resolveEscalationMessage(agent);
@@ -81,11 +90,24 @@ export function answerTurn(
       .join("\n");
     const prompt = `${system}\n\nContext:\n${context}\n\nConversation:\n${conversation}\n\nAssistant:`;
 
+    const llmStartedAt = performance.now();
+    let firstTokenRecorded = false;
     const result = await streamText({
       model: chatModel,
       system,
       prompt,
+      onChunk: ({ chunk }) => {
+        if (
+          timings &&
+          !firstTokenRecorded &&
+          chunk.type === "text-delta"
+        ) {
+          firstTokenRecorded = true;
+          timings.llmTtftMs = performance.now() - llmStartedAt;
+        }
+      },
       onEnd: ({ text }) => {
+        if (timings) timings.llmTotalMs = performance.now() - llmStartedAt;
         onText?.(text);
       },
     });

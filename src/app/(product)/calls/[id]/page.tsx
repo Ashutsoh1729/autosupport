@@ -9,6 +9,7 @@ import { calls } from "@/lib/db/schema";
 import { isValidUuid } from "@/lib/ai/retrieval";
 import {
   formatDuration,
+  formatLatency,
   formatTimestamp,
   toCallDetail,
 } from "@/lib/analytics/serialize";
@@ -42,6 +43,19 @@ export default async function CallDetailPage({
     redirect("/calls");
   }
   const call = toCallDetail(row);
+  const assistantTurnIndexes = call.transcript
+    .map((turn, index) => (turn.role === "assistant" ? index : -1))
+    .filter((index) => index >= 0);
+  const metricsByTurnIndex = new Map(
+    assistantTurnIndexes.map((turnIndex, metricIndex) => [
+      turnIndex,
+      call.metrics.turns[metricIndex] ?? null,
+    ]),
+  );
+  const transcript = call.transcript.map((turn, index) => ({
+    turn,
+    metrics: metricsByTurnIndex.get(index) ?? null,
+  }));
 
   return (
     <main className="flex flex-1 flex-col items-center px-6 py-8">
@@ -70,6 +84,29 @@ export default async function CallDetailPage({
           </div>
         </div>
 
+        {call.metrics.call && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-border bg-card px-4 py-3">
+              <p className="text-sm text-muted-foreground">Avg end-to-end</p>
+              <p className="mt-1 font-medium">
+                {formatLatency(call.metrics.call.avgE2eMs)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-card px-4 py-3">
+              <p className="text-sm text-muted-foreground">Avg LLM first token</p>
+              <p className="mt-1 font-medium">
+                {formatLatency(call.metrics.call.avgLlmTtftMs)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-card px-4 py-3">
+              <p className="text-sm text-muted-foreground">Slowest turn</p>
+              <p className="mt-1 font-medium">
+                {formatLatency(call.metrics.call.worstE2eMs)}
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-medium">Transcript</h2>
           {call.transcript.length === 0 ? (
@@ -78,7 +115,7 @@ export default async function CallDetailPage({
             </p>
           ) : (
             <div className="flex max-h-[32rem] flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-background p-4 sm:p-6">
-              {call.transcript.map((turn, index) => {
+              {transcript.map(({ turn, metrics }, index) => {
                 const isCaller = turn.role === "user";
                 return (
                   <div
@@ -99,6 +136,16 @@ export default async function CallDetailPage({
                     >
                       {turn.content}
                     </div>
+                    {!isCaller && metrics && (
+                      <div className="mt-1 flex max-w-[80%] flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-muted-foreground">
+                        <span>STT {formatLatency(metrics.sttMs)}</span>
+                        <span>Retrieval {formatLatency(metrics.retrievalMs)}</span>
+                        <span>LLM TTFT {formatLatency(metrics.llmTtftMs)}</span>
+                        <span>LLM {formatLatency(metrics.llmTotalMs)}</span>
+                        <span>TTS {formatLatency(metrics.ttsMs)}</span>
+                        <span>End-to-end {formatLatency(metrics.e2eMs)}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })}

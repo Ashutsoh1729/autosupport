@@ -21,7 +21,12 @@ import {
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { calls, projects, type Agent as AgentRow } from "@/lib/db/schema";
-import type { CallStatus, CallTurn } from "@/lib/analytics/types";
+import type {
+  CallMetrics,
+  CallStatus,
+  CallTurn,
+  CallTurnMetrics,
+} from "@/lib/analytics/types";
 import { isValidUuid } from "@/lib/ai/retrieval";
 import { answerTurn } from "@/lib/ai/voice/answer";
 
@@ -113,6 +118,35 @@ function isEndCallKeyword(query: string, keyword: string): boolean {
   return query.toLowerCase().includes(keyword);
 }
 
+function emptyTurnMetrics(): CallTurnMetrics {
+  return {
+    sttMs: null,
+    retrievalMs: null,
+    llmTtftMs: null,
+    llmTotalMs: null,
+    ttsMs: null,
+    e2eMs: null,
+  };
+}
+
+/** Call-level summary of the per-turn timings captured during the session. */
+function summarizeTurnMetrics(turns: CallTurnMetrics[]): CallMetrics["call"] {
+  const values = turns
+    .map((turn) => turn.e2eMs)
+    .filter((value): value is number => value !== null);
+  const ttftValues = turns
+    .map((turn) => turn.llmTtftMs)
+    .filter((value): value is number => value !== null);
+  if (values.length === 0 && ttftValues.length === 0) return null;
+  const avg = (numbers: number[]) =>
+    Math.round(numbers.reduce((total, n) => total + n, 0) / numbers.length);
+  return {
+    avgE2eMs: values.length ? avg(values) : null,
+    avgLlmTtftMs: ttftValues.length ? avg(ttftValues) : null,
+    worstE2eMs: values.length ? Math.round(Math.max(...values)) : null,
+  };
+}
+
 /** Flattens the LiveKit chat context into the app's ChatMessage[] shape. */
 function historyFromChatCtx(chatCtx: ChatContext): ChatMessage[] {
   const messages: ChatMessage[] = [];
@@ -168,12 +202,25 @@ export default defineAgent({
     const callId = call.id;
     const turns: CallTurn[] = [];
 
+    // Stage timings for the current call. `pendingTurnMetrics` is mutated when
+    // LiveKit reports the first spoken audio frame, after `answerTurn` returns.
+    const turnMetrics: CallTurnMetrics[] = [];
+    let pendingTurnMetrics: CallTurnMetrics | null = null;
+    let pendingReplyReadyAt = 0;
+    let pendingTurnStartedAt = 0;
+    let lastUserTranscriptAt: number | null = null;
+    let latestTranscriptionDelayMs: number | null = null;
+
     async function finalizeCall(status: Extract<CallStatus, "completed" | "failed">) {
       const endedAt = new Date();
       const values = {
         status,
         endedAt,
         durationMs: endedAt.getTime() - startedAt.getTime(),
+        metricsJson: {
+          turns: turnMetrics,
+          call: summarizeTurnMetrics(turnMetrics),
+        },
       };
 
       if (status === "completed") {
@@ -244,10 +291,18 @@ export default defineAgent({
           ...historyFromChatCtx(chatCtx),
           { role: "user" as const, content: query },
         ];
+        const metrics = emptyTurnMetrics();
+        metrics.sttMs = latestTranscriptionDelayMs;
+        latestTranscriptionDelayMs = null;
+        pendingTurnMetrics = metrics;
+        pendingTurnStartedAt = lastUserTranscriptAt ?? Date.now();
+
         turns.push({ role: "user", content: query });
         const reply = await answerTurn(query, agentRow, history, (text) => {
           turns.push({ role: "assistant", content: text });
-        });
+        }, metrics);
+        pendingReplyReadyAt = Date.now();
+        turnMetrics.push(metrics);
         ctx.session.say(reply);
       },
     });
@@ -261,6 +316,33 @@ export default defineAgent({
           settings.interruptionSensitivity,
         ),
       },
+    });
+
+    // Stage timing hooks. STT delay comes from the framework's EOU metrics;
+    // TTS/end-to-end are derived from the first spoken frame for the pending
+    // reply. These are best-effort: if a hook never fires, the field stays null.
+    session.on(AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+      if (ev.isFinal) lastUserTranscriptAt = ev.createdAt;
+    });
+    session.on(AgentSessionEventTypes.MetricsCollected, (ev) => {
+      if (ev.metrics.type === "eou_metrics") {
+        latestTranscriptionDelayMs = ev.metrics.transcriptionDelayMs;
+      }
+    });
+    session.on(AgentSessionEventTypes.AgentStateChanged, (ev) => {
+      if (ev.newState !== "speaking" || !pendingTurnMetrics) return;
+      if (pendingTurnMetrics.ttsMs === null && pendingReplyReadyAt > 0) {
+        pendingTurnMetrics.ttsMs = Math.max(
+          0,
+          ev.createdAt - pendingReplyReadyAt,
+        );
+      }
+      if (pendingTurnMetrics.e2eMs === null) {
+        pendingTurnMetrics.e2eMs = Math.max(
+          0,
+          ev.createdAt - pendingTurnStartedAt,
+        );
+      }
     });
 
     // Signal that lets entry() await the session's lifetime without blocking the
