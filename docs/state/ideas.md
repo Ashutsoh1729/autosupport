@@ -20,6 +20,10 @@ Add keyword search and a reranker to the ingestion + retrieval pipeline as a fut
 - Candidates retrieved first (larger top-K, e.g. 20–50), rerank, then trim to the final top-K fed to the LLM.
 - Reranker adds a model dependency + latency; worth it mainly as the KB grows beyond a few hundred chunks.
 
+## Analytics: Per-call stage latency
+
+Tracked as GitHub issue #31 — per-turn STT/retrieval/LLM-TTFT/TTS/end-to-end timings stored with the call and shown on `/calls/[id]`. System-wide percentiles/alerts are separate (→ `notes/observability.md`).
+
 ## Observability (engineering)
 
 Not in M5 or any planned milestone. Platform health for us: logs, errors, latency, uptime, alerts. Spec only notes "monitor minutes/tokens" (free-tier limits).
