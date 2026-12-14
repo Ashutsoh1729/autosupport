@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { memberships, projects, knowledgeBases, agents } from "@/lib/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { getOrCreateWorkspace } from "@/lib/auth/workspace";
 
 type ProjectRow = typeof projects.$inferSelect;
 type KnowledgeBaseRow = typeof knowledgeBases.$inferSelect;
@@ -11,6 +12,22 @@ type AgentRow = typeof agents.$inferSelect;
 async function getSessionUserId(request: Request): Promise<string | null> {
   const session = await auth.api.getSession({ headers: request.headers });
   return session?.user?.id ?? null;
+}
+
+/**
+ * Resolves the caller's workspace id, creating the default workspace if the
+ * user has not visited the dashboard yet.
+ */
+export async function requireWorkspaceAccess(request: Request): Promise<
+  { workspaceId: string } | { response: NextResponse }
+> {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  }
+
+  const workspace = await getOrCreateWorkspace(session.user.id, session.user.name);
+  return { workspaceId: workspace.id };
 }
 
 /**
