@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, integer, real, uniqueIndex, vector, index, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "@/lib/db/auth-schema";
-import type { CallStatus, CallTurn } from "@/lib/analytics/types";
+import type { CallMetrics, CallStatus, CallTurn } from "@/lib/analytics/types";
 
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -128,6 +128,10 @@ export const calls = pgTable(
       .$type<CallTurn[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    metricsJson: jsonb("metrics_json")
+      .$type<CallMetrics>()
+      .notNull()
+      .default(sql`'{"turns":[],"call":null}'::jsonb`),
     summary: text("summary"),
   },
   (table) => [index("calls_workspace_started_at_idx").on(table.workspaceId, table.startedAt)],

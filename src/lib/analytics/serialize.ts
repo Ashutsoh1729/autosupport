@@ -1,5 +1,5 @@
 import type { calls } from "@/lib/db/schema";
-import type { CallDetail, CallListItem } from "./types";
+import type { CallDetail, CallListItem, CallMetrics } from "./types";
 
 type CallRow = typeof calls.$inferSelect;
 
@@ -25,11 +25,29 @@ export function formatDuration(durationMs: number | null): string {
     : `${remainder}s`;
 }
 
+export function formatLatency(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms)) return "—";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
 export function formatTimestamp(iso: string): string {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(iso));
+}
+
+const EMPTY_METRICS: CallMetrics = { turns: [], call: null };
+
+/** Tolerates rows written before metrics capture existed. */
+function toCallMetrics(value: CallRow["metricsJson"]): CallMetrics {
+  if (!value || typeof value !== "object") return EMPTY_METRICS;
+  const raw = value as Partial<CallMetrics>;
+  return {
+    turns: Array.isArray(raw.turns) ? raw.turns : [],
+    call: raw.call ?? null,
+  };
 }
 
 export function toCallDetail(call: CallRow): CallDetail {
@@ -38,5 +56,6 @@ export function toCallDetail(call: CallRow): CallDetail {
     workspaceId: call.workspaceId,
     endedAt: call.endedAt?.toISOString() ?? null,
     transcript: Array.isArray(call.transcriptJson) ? call.transcriptJson : [],
+    metrics: toCallMetrics(call.metricsJson),
   };
 }
