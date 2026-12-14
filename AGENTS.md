@@ -8,6 +8,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Communication
+
+- Answer very short until the user asks for more detail.
 ## UI conventions
 
 - Use a shadcn `Dialog` (`src/components/ui/dialog.tsx`) for simple input operations — roughly 1–4 short fields (create, rename, etc.). Put the input(s) inside the dialog with Cancel/Save actions; avoid bare inline inputs for these.
