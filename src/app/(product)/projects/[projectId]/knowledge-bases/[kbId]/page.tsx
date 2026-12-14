@@ -4,7 +4,11 @@ import { auth } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { knowledgeBases, knowledgeSources } from "@/lib/db/schema";
 import { eq, asc } from "drizzle-orm";
-import { SourceSheet, SourceRowActions } from "@/components/source-forms";
+import {
+  SourceSheet,
+  SourceRowActions,
+  SourceTypeIcon,
+} from "@/components/source-forms";
 
 export default async function KnowledgeBaseDetailPage({
   params,
@@ -70,29 +74,30 @@ export default async function KnowledgeBaseDetailPage({
               {sourceRows.map((source) => (
                 <li
                   key={source.id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900"
+                  className="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <SourceTypeIcon
+                        type={source.type}
+                        className="h-5 w-5 shrink-0"
+                      />
                       <p className="truncate font-medium text-zinc-900 dark:text-zinc-50">
                         {source.name}
                       </p>
-                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] uppercase tracking-wide text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-                        {source.type}
-                      </span>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusStyles[source.status] ?? ""}`}
-                    >
-                      {source.status}
-                    </span>
+                    {source.status === "failed" && source.error && (
+                      <p className="break-words text-xs text-red-600 dark:text-red-400">
+                        {source.error}
+                      </p>
+                    )}
                   </div>
-                  {source.status === "failed" && source.error && (
-                    <p className="break-words text-xs text-red-600 dark:text-red-400">
-                      {source.error}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-end">
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusStyles[source.status] ?? ""}`}
+                  >
+                    {source.status}
+                  </span>
+                  <div className="flex shrink-0 items-center">
                     <SourceRowActions source={source} />
                   </div>
                 </li>

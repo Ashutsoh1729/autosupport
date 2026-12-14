@@ -6,6 +6,15 @@ import { toast } from "sonner";
 import { MoreVerticalIcon, FileTextIcon, LinkIcon, FileIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -49,6 +58,18 @@ const KIND_META: Record<
     className: "text-amber-600 dark:text-amber-400",
   },
 };
+
+export function SourceTypeIcon({
+  type,
+  className = "h-4 w-4",
+}: {
+  type: string;
+  className?: string;
+}) {
+  const meta = KIND_META[type as SourceKind] ?? KIND_META.file;
+  const Icon = meta.Icon;
+  return <Icon className={`${className} ${meta.className}`} aria-hidden />;
+}
 
 export function SourceSheet({ kbId }: { kbId: string }) {
   const [open, setOpen] = useState(false);
@@ -284,6 +305,35 @@ export function SourceRowActions({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(source.name);
+
+  async function handleRename() {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === source.name) {
+      setRenaming(false);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/sources/${source.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast.error(data?.error ?? "Rename failed");
+        return;
+      }
+      toast.success("Source renamed");
+      setRenaming(false);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleDelete() {
     if (!window.confirm(`Delete "${source.name}" and its chunks?`)) return;
@@ -303,30 +353,83 @@ export function SourceRowActions({
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm">
-          <MoreVerticalIcon />
-          <span className="sr-only">Source actions</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {error && (
-          <>
-            <DropdownMenuItem className="text-red-600" disabled>
-              {error}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuItem
-          className="text-red-600"
-          onSelect={handleDelete}
-          disabled={busy}
-        >
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm">
+            <MoreVerticalIcon />
+            <span className="sr-only">Source actions</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {error && (
+            <>
+              <DropdownMenuItem className="text-red-600" disabled>
+                {error}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem
+            onSelect={() => {
+              setName(source.name);
+              setRenaming(true);
+            }}
+            disabled={busy}
+          >
+            Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-red-600"
+            onSelect={handleDelete}
+            disabled={busy}
+          >
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog
+        open={renaming}
+        onOpenChange={(open) => {
+          setRenaming(open);
+          if (!open) setName(source.name);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename source</DialogTitle>
+            <DialogDescription>Give this source a new name.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleRename();
+            }}
+            className="flex flex-col gap-4"
+          >
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Source name"
+              autoFocus
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRenaming(false)}
+                disabled={busy}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy || !name.trim()}>
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
