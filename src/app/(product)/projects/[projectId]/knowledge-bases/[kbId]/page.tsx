@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { db } from "@/lib/db";
@@ -82,9 +83,12 @@ export default async function KnowledgeBaseDetailPage({
                         type={source.type}
                         className="h-5 w-5 shrink-0"
                       />
-                      <p className="truncate font-medium text-zinc-900 dark:text-zinc-50">
+                      <Link
+                        href={`/projects/${projectId}/knowledge-bases/${kbId}/sources/${source.id}`}
+                        className="truncate font-medium text-zinc-900 hover:underline dark:text-zinc-50"
+                      >
                         {source.name}
-                      </p>
+                      </Link>
                     </div>
                     {source.status === "failed" && source.error && (
                       <p className="break-words text-xs text-red-600 dark:text-red-400">
