@@ -5,6 +5,16 @@ import { user, session, account, verification } from "@/lib/db/auth-schema";
 import { workspaces, memberships, projects } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 
+// BETTER_AUTH_URL must be an absolute URL. Fall back to the deployment URL on
+// Vercel (preview deploys get their own host) and tolerate a missing protocol.
+function resolveBaseURL(): string | undefined {
+  const raw =
+    process.env.BETTER_AUTH_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined);
+  if (!raw) return undefined;
+  return /^https?:\/\//.test(raw) ? raw : `https://${raw}`;
+}
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -13,7 +23,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: resolveBaseURL(),
   databaseHooks: {
     user: {
       create: {
