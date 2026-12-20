@@ -157,12 +157,14 @@ Better Auth manages auth tables via its Drizzle adapter: `user`, `session`, `acc
 
 ## 12. MVP Scope (Milestones)
 
-1. **M1 — Foundations**: Next.js app, auth, workspace, project, DB schema, deployable on Vercel.
-2. **M2 — Knowledge Base + Projects**: project CRUD, text/upload ingestion, chunking, embedding, retrieval, KB test panel. *(Implements: Vercel AI SDK `embed`/`embedMany` for embedding, LLM via AI SDK for the test-panel answer.)*
-3. **M3 — Agent Builder**: agent CRUD (multiple per project), prompt/guardrails/voice config, KB attach, publish.
-4. **M4 — Voice Runtime**: LiveKit browser call end-to-end (STT→RAG→LLM→TTS), test console.
-5. **M5 — Analytics**: call persistence, transcripts, recordings, dashboard.
-6. **M6 (Stretch)**: inbound phone number, widget embed, members.
+Status: M1–M5 shipped. M6 stretch items remain.
+
+1. **M1 — Foundations**: Next.js app, auth, workspace, project, DB schema, deployable on Vercel. — ✅ done
+2. **M2 — Knowledge Base + Projects**: project CRUD, text/upload ingestion, chunking, embedding, retrieval, KB test panel. *(Implements: Vercel AI SDK `embed`/`embedMany` for embedding, LLM via AI SDK for the test-panel answer.)* — ✅ done
+3. **M3 — Agent Builder**: agent CRUD (multiple per project), prompt/guardrails/voice config, KB attach, publish. — ✅ done (voice + text channels, chat widget)
+4. **M4 — Voice Runtime**: LiveKit browser call end-to-end (STT→RAG→LLM→TTS), test console. — ✅ done
+5. **M5 — Analytics**: call persistence, transcripts, recordings, dashboard. — ✅ done (recordings not implemented; transcripts, summaries, stage latency, dashboard shipped)
+6. **M6 (Stretch)**: inbound phone number, widget embed, members. — ⬜ not started
 
 ## 13. Risks & Considerations
 
