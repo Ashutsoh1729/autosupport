@@ -1,11 +1,12 @@
 # Render Blueprint — deploys ONLY the LiveKit voice-agent worker on Render.
 # The Next.js app + Inngest route stay on Vercel. Pushing to main updates both.
 services:
-  - type: worker            # background process, no public URL needed
+  - type: web             # background process dressed as a web service so it can run on Render's free plan
     name: autosupport-voice
     runtime: node
-    plan: starter           # free plan sleeps idle services — use starter to keep the worker always-on
+    plan: free
     region: oregon
+    healthCheckPath: /health
     buildCommand: npm install && npm install --save-dev tsx
     startCommand: npx tsx src/voice-agent/worker.ts start
     autoDeploy: true
