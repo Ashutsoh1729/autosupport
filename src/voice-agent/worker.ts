@@ -1,6 +1,7 @@
 // LiveKit agent framework: AgentSession drives the realtime voice pipeline,
 // defineAgent registers this worker's entry, and cli/ServerOptions let this
 // script run as a standalone worker process that LiveKit dispatches jobs to.
+import { createServer } from "node:http";
 import {
   Agent,
   AgentSession,
@@ -392,5 +393,20 @@ export default defineAgent({
     await finalizeCall("completed");
   },
 });
+
+// Render free web-service mode: expose a tiny HTTP health endpoint so the
+// platform health check (and an uptime pinger) keep the worker alive.
+function startHealthServer() {
+  const port = Number(process.env.PORT ?? process.env.HEALTH_PORT ?? 8080);
+  createServer((req, res) => {
+    const ok = req.url === "/" || req.url === "/health";
+    res.writeHead(ok ? 200 : 404, { "content-type": "text/plain" });
+    res.end(ok ? "ok" : "not found");
+  }).listen(port, "0.0.0.0", () => {
+    console.log(`[health] listening on :${port}`);
+  });
+}
+
+startHealthServer();
 
 cli.runApp(new ServerOptions({ agent: import.meta.filename }));
